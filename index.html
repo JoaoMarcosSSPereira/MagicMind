@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Magic Mind</title> <!-- Título corrigido -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&family=Roboto+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            height: 100%;
+            width: 100%;
+        }
+        body {
+            background-color: #000000;
+            color: #e0e0e0;
+            font-family: 'Inter', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+        #info {
+            position: absolute;
+            top: 10px;
+            width: 100%;
+            text-align: center;
+            z-index: 100;
+            padding: 10px;
+            background-color: rgba(0,0,0,0.3);
+        }
+        #title {
+            font-size: 2rem;
+            font-weight: bold;
+            color: #FFFFFF;
+            text-shadow: 0 0 10px #00BFFF, 0 0 20px #00BFFF, 0 0 30px #2a9df4;
+        }
+        #instructions {
+            font-size: 1rem;
+            color: #CCCCCC;
+            margin-top: 5px;
+        }
+        #canvas-container {
+            flex-grow: 1;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        canvas {
+            display: block;
+        }
+        #ui-container {
+            position: absolute;
+            bottom: 20px;
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            background-color: rgba(0, 0, 0, 0.4);
+            padding: 10px 20px;
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .btn {
+            background-color: #007BFF;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-family: 'Inter', sans-serif;
+            font-weight: bold;
+            font-size: 1rem;
+            transition: background-color 0.3s ease, transform 0.1s ease;
+        }
+        .btn:hover {
+            background-color: #0056b3;
+        }
+        .btn:active {
+            transform: scale(0.95);
+        }
+        #timer {
+            font-family: 'Roboto Mono', monospace;
+            font-size: 2rem;
+            color: #e0e0e0;
+            font-weight: bold;
+            min-width: 180px;
+            text-align: center;
+            transition: color 0.5s ease;
+        }
+        /* --- ESTILOS PARA O MODAL DE CONTROLES --- */
+        .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; overflow: auto; background-color: rgba(0,0,0,0.7); animation: fadeIn 0.3s; }
+        .modal-content { background-color: #282828; margin: 15% auto; padding: 25px; border: 1px solid #444; width: 90%; max-width: 450px; border-radius: 12px; text-align: center; position: relative; }
+        .close-btn { color: #aaa; position: absolute; top: 10px; right: 20px; font-size: 28px; font-weight: bold; cursor: pointer; }
+        .close-btn:hover, .close-btn:focus { color: white; }
+        .keyboard-layout { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 20px; }
+        .key-row { display: flex; gap: 8px; }
+        .key { background-color: #444; color: white; border: 1px solid #555; border-radius: 6px; width: 50px; height: 50px; display: flex; justify-content: center; align-items: center; font-family: 'Roboto Mono', monospace; font-size: 1.2rem; font-weight: bold; }
+        .key-desc { font-size: 0.8rem; color: #bbb; }
+        @keyframes fadeIn { from {opacity: 0;} to {opacity: 1;} }
+    </style>
+</head>
+<body>
+
+    <div id="info">
+        <div id="title"> MagicMind </div>
+        <div id="instructions">Use WASD + QE, clique e arraste, ou clique em Controles para ver as teclas.</div>
+    </div>
+    
+    <div id="canvas-container"></div>
+
+    <div id="ui-container">
+        <button id="scramble-button" class="btn">Embaralhar</button>
+        <div id="timer">00:00.000</div>
+        <button id="reset-button" class="btn">Resetar</button>
+        <button id="controls-btn" class="btn">Controles</button>
+    </div>
+
+    <!-- MODAL DE CONTROLES -->
+    <div id="controls-modal" class="modal">
+        <div class="modal-content">
+            <span class="close-btn">&times;</span>
+            <h2>Controles do Teclado</h2>
+            <div class="keyboard-layout">
+                <div class="key-row">
+                    <div class="key-group"><div class="key">Q</div><div class="key-desc">Trás</div></div>
+                    <div class="key-group"><div class="key">W</div><div class="key-desc">Cima</div></div>
+                    <div class="key-group"><div class="key">E</div><div class="key-desc">Frente</div></div>
+                </div>
+                <div class="key-row">
+                     <div class="key-group"><div class="key">A</div><div class="key-desc">Esquerda</div></div>
+                     <div class="key-group"><div class="key">S</div><div class="key-desc">Baixo</div></div>
+                     <div class="key-group"><div class="key">D</div><div class="key-desc">Direita</div></div>
+                </div>
+            </div>
+            <p style="margin-top: 20px;">Segure <b>Shift</b> para inverter a direção do giro.</p>
+        </div>
+    </div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        // --- CONSTANTES DE CONFIGURAÇÃO ---
+        const CUBE_SIZE = 3;
+        const CUBIE_WIDTH = 1;
+        const CUBIE_SPACING = 0.05;
+        const SCRAMBLE_MOVES = 25;
+        const ROTATION_ANIMATION_DURATION = 150; // ms
+        const SOLVED_ANIMATION_DURATION = 300; // ms
+        const COLORS = { 
+            front: 0xffffff, back: 0xffff00, up: 0xff0000, 
+            down: 0xffa500, left: 0x0000ff, right: 0x008000, 
+            inner: 0x2c2c2c 
+        };
+
+        class CosmicCube {
+            constructor(container) {
+                this.container = container;
+                
+                // Variáveis de estado
+                this.cubies = [];
+                this.isDragging = false;
+                this.isAnimating = false;
+                this.intersectedObject = null;
+                this.normalVector = new THREE.Vector3();
+                this.dragStart = new THREE.Vector2();
+                this.startTime = null;
+                this.timerInterval = null;
+
+                this._init();
+            }
+            
+            _init() {
+                this._setupScene();
+                this._setupLights();
+                this._createCube();
+                this._setupEventListeners();
+                this._setupUI();
+                this._animate();
+            }
+
+            // --- CONFIGURAÇÃO DA CENA E OBJETOS ---
+            _setupScene() {
+                this.scene = new THREE.Scene();
+                this.camera = new THREE.PerspectiveCamera(75, this.container.clientWidth / this.container.clientHeight, 0.1, 1000);
+                this.camera.position.set(4, 4, 4);
+
+                this.renderer = new THREE.WebGLRenderer({ antialias: true });
+                this.renderer.setSize(this.container.clientWidth, this.container.clientHeight);
+                this.container.appendChild(this.renderer.domElement);
+                
+                // Skybox
+                const loader = new THREE.CubeTextureLoader();
+                const texture = loader.load([
+                    'https://threejs.org/examples/textures/cube/MilkyWay/dark-s_px.jpg', 'https://threejs.org/examples/textures/cube/MilkyWay/dark-s_nx.jpg',
+                    'https://threejs.org/examples/textures/cube/MilkyWay/dark-s_py.jpg', 'https://threejs.org/examples/textures/cube/MilkyWay/dark-s_ny.jpg',
+                    'https://threejs.org/examples/textures/cube/MilkyWay/dark-s_pz.jpg', 'https://threejs.org/examples/textures/cube/MilkyWay/dark-s_nz.jpg',
+                ]);
+                this.scene.background = texture;
+
+                this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+                this.controls.enableDamping = true;
+                this.controls.enableZoom = false;
+
+                this.raycaster = new THREE.Raycaster();
+                this.mouse = new THREE.Vector2();
+                this.pivot = new THREE.Group();
+                this.rubiksCube = new THREE.Group();
+                this.scene.add(this.rubiksCube);
+            }
+
+            _setupLights() {
+                const ambientLight = new THREE.AmbientLight(0xffffff, 1.2);
+                this.scene.add(ambientLight);
+                const directionalLight = new THREE.DirectionalLight(0xffffff, 1.0);
+                directionalLight.position.set(5, 10, 7.5);
+                this.scene.add(directionalLight);
+            }
+
+            _createCube() {
+                const cubieGeometry = new THREE.BoxGeometry(CUBIE_WIDTH, CUBIE_WIDTH, CUBIE_WIDTH);
+                const offset = (CUBE_SIZE - 1) / 2;
+
+                // Otimização: Criar materiais apenas uma vez
+                const materials = {
+                    right: new THREE.MeshLambertMaterial({ color: COLORS.right }),
+                    left: new THREE.MeshLambertMaterial({ color: COLORS.left }),
+                    up: new THREE.MeshLambertMaterial({ color: COLORS.up }),
+                    down: new THREE.MeshLambertMaterial({ color: COLORS.down }),
+                    front: new THREE.MeshLambertMaterial({ color: COLORS.front }),
+                    back: new THREE.MeshLambertMaterial({ color: COLORS.back }),
+                    inner: new THREE.MeshLambertMaterial({ color: COLORS.inner }),
+                };
+
+                for (let x = 0; x < CUBE_SIZE; x++) {
+                    for (let y = 0; y < CUBE_SIZE; y++) {
+                        for (let z = 0; z < CUBE_SIZE; z++) {
+                            if (x > 0 && x < CUBE_SIZE - 1 && y > 0 && y < CUBE_SIZE - 1 && z > 0 && z < CUBE_SIZE - 1) continue;
+                            
+                            const cubieMaterials = [
+                                x === CUBE_SIZE - 1 ? materials.right : materials.inner,
+                                x === 0 ? materials.left : materials.inner,
+                                y === CUBE_SIZE - 1 ? materials.up : materials.inner,
+                                y === 0 ? materials.down : materials.inner,
+                                z === CUBE_SIZE - 1 ? materials.front : materials.inner,
+                                z === 0 ? materials.back : materials.inner
+                            ];
+                            
+                            const cubie = new THREE.Mesh(cubieGeometry, cubieMaterials);
+                            cubie.position.set(
+                                (x - offset) * (CUBIE_WIDTH + CUBIE_SPACING), 
+                                (y - offset) * (CUBIE_WIDTH + CUBIE_SPACING), 
+                                (z - offset) * (CUBIE_WIDTH + CUBIE_SPACING)
+                            );
+                            cubie.userData.originalPosition = cubie.position.clone();
+                            cubie.userData.originalQuaternion = cubie.quaternion.clone();
+                            this.rubiksCube.add(cubie);
+                            this.cubies.push(cubie);
+                        }
+                    }
+                }
+            }
+
+            // --- CONTROLES E EVENTOS ---
+            _setupEventListeners() {
+                window.addEventListener('mousedown', this._onMouseDown.bind(this));
+                window.addEventListener('mousemove', this._onMouseMove.bind(this));
+                window.addEventListener('mouseup', this._onMouseUp.bind(this));
+                window.addEventListener('keydown', this._onKeyDown.bind(this));
+                window.addEventListener('resize', this._onWindowResize.bind(this));
+            }
+            
+            _setupUI() {
+                this.timerElement = document.getElementById('timer');
+                document.getElementById('scramble-button').addEventListener('click', this.scrambleCube.bind(this));
+                document.getElementById('reset-button').addEventListener('click', this.resetCube.bind(this));
+                
+                // Lógica do Modal
+                const controlsModal = document.getElementById('controls-modal');
+                const controlsBtn = document.getElementById('controls-btn');
+                const closeBtn = controlsModal.querySelector('.close-btn');
+
+                controlsBtn.onclick = () => { controlsModal.style.display = 'block'; };
+                closeBtn.onclick = () => { controlsModal.style.display = 'none'; };
+                window.onclick = (event) => {
+                    if (event.target == controlsModal) {
+                        controlsModal.style.display = 'none';
+                    }
+                };
+            }
+            
+            _onMouseDown(event) {
+                if (this.isAnimating || event.target.closest('#ui-container')) return;
+                
+                this.mouse.x = (event.clientX / this.container.clientWidth) * 2 - 1;
+                this.mouse.y = -(event.clientY / this.container.clientHeight) * 2 + 1;
+                this.raycaster.setFromCamera(this.mouse, this.camera);
+                const intersects = this.raycaster.intersectObjects(this.cubies);
+                
+                if (intersects.length > 0) {
+                    this.controls.enabled = false;
+                    this.isDragging = true;
+                    this.intersectedObject = intersects[0].object;
+                    this.normalVector.copy(intersects[0].face.normal).round();
+                    this.dragStart.set(event.clientX, event.clientY);
+                }
+            }
+            
+            _onMouseMove(event) {
+                if (!this.isDragging || this.isAnimating) return;
+                
+                const dragEnd = new THREE.Vector2(event.clientX, event.clientY);
+                if (dragEnd.distanceTo(this.dragStart) > 20) { // Limiar de arrasto
+                    const move = this._getMoveFromDrag(dragEnd.clone().sub(this.dragStart));
+                    if (move) {
+                        this._rotateSlice(move.axis, move.layer, move.direction);
+                    }
+                    this.isDragging = false;
+                }
+            }
+            
+            _onMouseUp() {
+                this.controls.enabled = true;
+                this.isDragging = false;
+            }
+            
+            _onKeyDown(event) {
+                if (this.isAnimating) return;
+                const direction = event.shiftKey ? 1 : -1;
+                const offset = (CUBE_SIZE - 1) / 2;
+                switch (event.code) {
+                    case 'KeyW': this._rotateSlice('y', offset, direction); break;
+                    case 'KeyS': this._rotateSlice('y', -offset, -direction); break;
+                    case 'KeyA': this._rotateSlice('x', -offset, -direction); break;
+                    case 'KeyD': this._rotateSlice('x', offset, direction); break;
+                    case 'KeyE': this._rotateSlice('z', offset, direction); break;
+                    case 'KeyQ': this._rotateSlice('z', -offset, -direction); break;
+                }
+            }
+
+            _onWindowResize() {
+                this.camera.aspect = this.container.clientWidth / this.container.clientHeight;
+                this.camera.updateProjectionMatrix();
+                this.renderer.setSize(this.container.clientWidth, this.container.clientHeight);
+            }
+
+            // --- LÓGICA DO CUBO ---
+            _rotateSlice(axis, layer, direction) {
+                if (this.isAnimating) return;
+                this.isAnimating = true;
+                if (!this.timerInterval) this._startTimer();
+
+                this.scene.add(this.pivot);
+                const slice = this.cubies.filter(c => Math.abs(c.position[axis] - layer) < 0.1);
+                slice.forEach(cubie => this.pivot.attach(cubie));
+
+                const targetAngle = (Math.PI / 2) * direction;
+                const startTime = Date.now();
+
+                const animateRotation = () => {
+                    const progress = Math.min((Date.now() - startTime) / ROTATION_ANIMATION_DURATION, 1);
+                    this.pivot.rotation[axis] = targetAngle * progress;
+
+                    if (progress < 1) {
+                        requestAnimationFrame(animateRotation);
+                    } else {
+                        // Finaliza a rotação e atualiza as posições
+                        this.pivot.rotation[axis] = targetAngle;
+                        this.pivot.updateWorldMatrix(true, true);
+                        while (this.pivot.children.length > 0) {
+                            const cubie = this.pivot.children[0];
+                            this.rubiksCube.attach(cubie);
+                            cubie.position.round();
+                        }
+                        this.pivot.rotation[axis] = 0;
+                        this.scene.remove(this.pivot);
+                        this.isAnimating = false;
+                        if (this._checkIfSolved()) {
+                            this._stopTimer();
+                            this._playSolvedAnimation();
+                        }
+                    }
+                };
+                animateRotation();
+            }
+            
+            _applyMove(axis, layer, direction) {
+                // Função de giro instantâneo para o Scramble
+                this.scene.add(this.pivot);
+                const slice = this.cubies.filter(c => Math.abs(c.position[axis] - layer) < 0.1);
+                slice.forEach(cubie => this.pivot.attach(cubie));
+                this.pivot.rotation[axis] = (Math.PI / 2) * direction;
+                this.pivot.updateWorldMatrix(true, true);
+                while (this.pivot.children.length > 0) {
+                    const cubie = this.pivot.children[0];
+                    this.rubiksCube.attach(cubie);
+                    cubie.position.round();
+                }
+                this.pivot.rotation[axis] = 0;
+                this.scene.remove(this.pivot);
+            }
+
+            scrambleCube() {
+                if (this.isAnimating) return;
+                this.resetCube();
+                const axes = ['x', 'y', 'z'];
+                const offset = (CUBE_SIZE - 1) / 2;
+                const layers = [-offset, 0, offset];
+                let lastAxis = '';
+                for (let i = 0; i < SCRAMBLE_MOVES; i++) {
+                    let axis = axes[Math.floor(Math.random() * axes.length)];
+                    if (axis === lastAxis) { i--; continue; } // Evita movimentos redundantes no mesmo eixo
+                    lastAxis = axis;
+                    const layer = layers[Math.floor(Math.random() * layers.length)];
+                    const direction = Math.random() < 0.5 ? 1 : -1;
+                    this._applyMove(axis, layer, direction);
+                }
+            }
+
+            resetCube() {
+                if (this.isAnimating) return;
+                this.cubies.forEach(cubie => {
+                    cubie.position.copy(cubie.userData.originalPosition);
+                    cubie.quaternion.copy(cubie.userData.originalQuaternion);
+                });
+                this._resetTimer();
+            }
+
+            _checkIfSolved() {
+                for (const cubie of this.cubies) {
+                    if (cubie.quaternion.angleTo(cubie.userData.originalQuaternion) > 0.01) {
+                        return false;
+                    }
+                }
+                return true;
+            }
+            
+            _getMoveFromDrag(delta) {
+                // Transforma a normal da face clicada para o espaço da câmera
+                const viewNormal = this.normalVector.clone().transformDirection(this.camera.matrixWorldInverse);
+                
+                // Determina qual eixo (x, y, z) da normal está "mais virado" para a câmera
+                let mainAxis = 'x';
+                if (Math.abs(viewNormal.y) > Math.abs(viewNormal[mainAxis])) mainAxis = 'y';
+                if (Math.abs(viewNormal.z) > Math.abs(viewNormal[mainAxis])) mainAxis = 'z';
+
+                let axis, direction;
+                const pos = this.intersectedObject.position;
+
+                // Lógica para determinar o eixo de rotação e a direção baseado no arrasto do mouse
+                if (mainAxis === 'z') { // Olhando para a face frontal/traseira
+                    axis = Math.abs(delta.x) > Math.abs(delta.y) ? 'y' : 'x';
+                    direction = (axis === 'y' ? (delta.x > 0 ? 1 : -1) : (delta.y > 0 ? -1 : 1));
+                } else if (mainAxis === 'y') { // Olhando para a face de cima/baixo
+                    axis = Math.abs(delta.x) > Math.abs(delta.y) ? 'z' : 'x';
+                    direction = (axis === 'z' ? (delta.x > 0 ? -1 : 1) : (delta.y > 0 ? 1 : -1));
+                } else { // Olhando para a face da esquerda/direita
+                    axis = Math.abs(delta.x) > Math.abs(delta.y) ? 'y' : 'z';
+                    direction = (axis === 'y' ? (delta.x > 0 ? 1 : -1) : (delta.y > 0 ? -1 : 1));
+                }
+                
+                // Ajusta a direção da rotação para ser mais intuitiva
+                if (this.normalVector.y === 1) direction *= -1;
+                if (this.normalVector.x === -1) direction *= -1;
+                if (this.normalVector.z === -1) direction *= -1;
+                
+                return { axis, layer: pos[axis], direction };
+            }
+
+            // --- CRONÔMETRO E ANIMAÇÕES ---
+            _startTimer() {
+                if (this.timerInterval) clearInterval(this.timerInterval);
+                this.startTime = Date.now();
+                this.timerInterval = setInterval(() => this._updateTimer(), 10);
+                this.timerElement.style.color = '#28a745';
+            }
+
+            _stopTimer() {
+                clearInterval(this.timerInterval);
+                this.timerInterval = null;
+                this.timerElement.style.color = '#00BFFF';
+            }
+
+            _resetTimer() {
+                if (this.timerInterval) clearInterval(this.timerInterval);
+                this.timerInterval = null;
+                this.timerElement.textContent = "00:00.000";
+                this.timerElement.style.color = '#e0e0e0';
+            }
+
+            _updateTimer() {
+                const elapsedTime = Date.now() - this.startTime;
+                const minutes = String(Math.floor(elapsedTime / 60000)).padStart(2, '0');
+                const seconds = String(Math.floor((elapsedTime % 60000) / 1000)).padStart(2, '0');
+                const milliseconds = String(elapsedTime % 1000).padStart(3, '0');
+                this.timerElement.textContent = `${minutes}:${seconds}.${milliseconds}`;
+            }
+
+            _playSolvedAnimation() {
+                const initialScale = 1;
+                const peakScale = 1.1;
+                const startTime = Date.now();
+                const animateScale = () => {
+                    const elapsedTime = Date.now() - startTime;
+                    let progress = Math.min(elapsedTime / SOLVED_ANIMATION_DURATION, 1);
+                    const scale = progress < 0.5 
+                        ? initialScale + (peakScale - initialScale) * (progress * 2) 
+                        : peakScale - (peakScale - initialScale) * ((progress - 0.5) * 2);
+                    this.rubiksCube.scale.set(scale, scale, scale);
+                    if (progress < 1) {
+                        requestAnimationFrame(animateScale);
+                    } else {
+                        this.rubiksCube.scale.set(initialScale, initialScale, initialScale);
+                    }
+                };
+                animateScale();
+            }
+            
+            // --- LOOP PRINCIPAL ---
+            _animate() {
+                requestAnimationFrame(this._animate.bind(this));
+                this.controls.update();
+                this.renderer.render(this.scene, this.camera);
+            }
+        }
+
+        // Inicia a aplicação quando a página carregar
+        window.addEventListener('load', () => {
+            new CosmicCube(document.getElementById('canvas-container'));
+        });
+    </script>
+</body>
+</html>
